@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+.env
+*.log
+
+# Node / JS
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# Données HWiNFO (fichiers CSV générés)
+*.csv
+output/
+exports/

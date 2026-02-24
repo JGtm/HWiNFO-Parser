@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HWiNFO Thermal Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ── Reset & Variables ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0f1117;
+      --bg-2:       #161920;
+      --bg-3:       #1e2229;
+      --border:     #2a2d38;
+      --text:       #c8cdd6;
+      --text-dim:   #6b7385;
+      --cpu:        #e05a2b;
+      --gpu:        #4f9cf9;
+      --ok:         #3ecf74;
+      --warn:       #f7c94b;
+      --critical:   #e05a2b;
+      --mono:       "Space Mono", monospace;
+      --sans:       "DM Sans", sans-serif;
+      --radius:     4px;
+      --transition: 160ms ease;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-weight: 300;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 0;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+    }
+
+    #locale-toggle {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 4px 10px;
+      cursor: pointer;
+      border-radius: var(--radius);
+      transition: var(--transition);
+    }
+
+    #locale-toggle:hover { border-color: var(--gpu); color: var(--gpu); }
+
+    /* ── Upload section ─────────────────────────────────────────── */
+    .upload-section { padding: 40px 0 32px; }
+
+    .profile-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    .field label {
+      font-size: 11px;
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    select {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-family: var(--sans);
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    select:focus { border-color: var(--gpu); }
+
+    #dropzone {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      background: var(--bg-2);
+      position: relative;
+    }
+
+    #dropzone:hover, #dropzone.drag-over {
+      border-color: var(--gpu);
+      background: #4f9cf908;
+    }
+
+    #dropzone.loading { pointer-events: none; opacity: 0.6; }
+
+    #upload-label {
+      font-size: 13px;
+      color: var(--text-dim);
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .upload-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      opacity: 0.6;
+    }
+
+    #file-input { display: none; }
+
+    /* ── Error ──────────────────────────────────────────────────── */
+    #error-box {
+      margin-top: 12px;
+      background: #e05a2b18;
+      border: 1px solid var(--critical);
+      border-radius: var(--radius);
+      color: var(--critical);
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    /* ── Results ────────────────────────────────────────────────── */
+    #results { padding-bottom: 60px; }
+
+    .section {
+      margin-top: 40px;
+    }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Stat grid ──────────────────────────────────────────────── */
+    #summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: var(--transition);
+    }
+
+    .stat-card.accent { border-color: #2a2d44; }
+
+    .stat-label {
+      font-size: 10px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* ── Insights ───────────────────────────────────────────────── */
+    #insights-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .insight {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .insight--ok     { background: #3ecf7410; border-color: #3ecf7430; }
+    .insight--info   { background: #4f9cf910; border-color: #4f9cf930; }
+    .insight--warn   { background: #f7c94b10; border-color: #f7c94b30; }
+    .insight--critical { background: #e05a2b10; border-color: #e05a2b30; }
+
+    .insight-icon {
+      font-family: var(--mono);
+      font-size: 12px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .insight--ok     .insight-icon { color: var(--ok); }
+    .insight--info   .insight-icon { color: var(--gpu); }
+    .insight--warn   .insight-icon { color: var(--warn); }
+    .insight--critical .insight-icon { color: var(--critical); }
+
+    /* ── Curve table ────────────────────────────────────────────── */
+    .curve-wrapper {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    table {
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 13px;
+      min-width: 240px;
+    }
+
+    th {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-align: left;
+      padding: 8px 16px 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 8px 16px 8px 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    td:first-child { color: var(--gpu); }
+    td:nth-child(2) { color: #fff; font-weight: 700; }
+
+    .curve-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 14px;
+      font-family: var(--mono);
+      line-height: 1.7;
+    }
+
+    /* ── Charts ─────────────────────────────────────────────────── */
+    .chart-container {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      height: 260px;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .profile-row { grid-template-columns: 1fr; }
+      .curve-wrapper { grid-template-columns: 1fr; }
+      #summary-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <h1 data-i18n="app.title">HWiNFO Thermal Analyzer</h1>
+        <span class="subtitle" data-i18n="app.subtitle">Silence first.</span>
+      </div>
+      <button id="locale-toggle">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Upload -->
+  <section class="upload-section">
+    <div class="profile-row">
+      <div class="field">
+        <label for="cpu-profile" data-i18n="profile.cpu.label">Processeur</label>
+        <select id="cpu-profile"></select>
+      </div>
+      <div class="field">
+        <label for="gpu-profile" data-i18n="profile.gpu.label">Carte graphique</label>
+        <select id="gpu-profile"></select>
+      </div>
+    </div>
+
+    <div id="dropzone" role="button" tabindex="0" aria-label="Upload CSV">
+      <span id="upload-label" data-i18n="upload.label">Déposez votre fichier CSV HWiNFO ici</span>
+      <span class="upload-hint" data-i18n="upload.hint">HWiNFO64 → Capteurs → Enregistrer CSV</span>
+      <input type="file" id="file-input" accept=".csv" />
+    </div>
+
+    <div id="error-box" hidden></div>
+  </section>
+
+  <!-- Results -->
+  <div id="results" hidden>
+
+    <section class="section">
+      <div class="section-title" data-i18n="section.summary">Résumé thermique</div>
+      <div id="summary-grid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-title" data-i18n="section.chart">Températures</div>
+      <div class="chart-container">
+        <canvas id="temp-chart"></canvas>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title" data-i18n="section.insights">Observations</div>
+      <div id="insights-list"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-title" data-i18n="section.curve">Courbe recommandée</div>
+      <div class="curve-wrapper">
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="curve.col.temp">Temp.</th>
+                <th data-i18n="curve.col.fan">Ventilateur</th>
+                <th data-i18n="curve.col.zone">Zone</th>
+              </tr>
+            </thead>
+            <tbody id="curve-tbody"></tbody>
+          </table>
+          <p class="curve-hint" data-i18n="curve.hint"></p>
+        </div>
+        <div class="chart-container">
+          <canvas id="curve-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
